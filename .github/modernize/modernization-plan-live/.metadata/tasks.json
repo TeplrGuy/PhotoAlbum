@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ordered PhotoAlbum modernization proposals; execution requires separate owner approval.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-dotnet",
+      "description": "Upgrade .NET to version 10 for the PhotoAlbum application and test projects.",
+      "reason": "The owner requested .NET 10; both projects currently target net9.0.",
+      "requirements": "NET-01, NET-02, NET-04, NET-05: Enumerate the complete repository and solution scope and dependencies. Maintain a .NET compatibility evidence table for every solution project including current and proposed TFM, selected SDK, API/package findings and evidence status. Report runtime/framework, SDK, API, dependency, configuration, database and hosting evidence by domain and severity, identifying each scanner's language coverage and distinguishing completed with findings, completed clean, failed/incomplete and unsupported checks; never infer detailed compatibility from a cloud-readiness report or target selection alone. Before changes, resolve the ImageSharp license blocker through an authorized license or approved alternative, capture meaningful behavior tests and counts, and assess .NET 10 APIs, direct and transitive package compatibility, configuration, OS/CPU, SDK workloads, Docker image and existing Container Apps hosting support. Use SDK 10.0.404 or an approved compatible .NET 10 SDK, retarget both projects to net10.0, preserve existing contracts, authentication, SQL Server and Blob data, and keep the current hosting strategy. Build and run relevant tests after each approved code change; report exact commands and counts. Exercise upload, retrieval, deletion, authorization, startup and errors end to end; validate provider-specific query, migration and transaction behavior on an isolated nonproduction SQL Server or report the gap. Verify health, configuration, identity and telemetry in an authorized test environment before making reliability claims. Record risks and rehearse rollback including database backup and schema compatibility. Performance testing requires an explicitly authorized nonproduction target, representative load, response-time and error-rate thresholds and resource/cost guardrails. Never log credentials, connection strings or personal data. Review applicable skill references and stop for owner approval before execution or any scope expansion; do not deploy, change cloud resources or publish reports without explicit authorization.",
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "passUnitTests": "true"
+      },
+      "dependencies": []
+    },
+    {
+      "type": "security",
+      "id": "002-security-dependencies",
+      "description": "Audit and remediate known dependency vulnerabilities.",
+      "reason": "NET-03: the current NuGet audit reports high-severity transitive advisories in both projects.",
+      "requirements": "NET-03, NET-04, NET-05: Audit direct and transitive NuGet dependencies across both projects with a tool supporting their package formats and retain package-to-advisory and severity evidence. Do not claim complete .NET CVE coverage from Modernize CLI Security unless it explicitly reports that domain completed for .NET; use an independent NuGet audit as appropriate. Upgrade vulnerable dependencies to the minimum patched versions; if a major upgrade is required, document the current and target versions and breaking-change risk. Do not suppress advisories; exceptions require owner-approved rationale, scope and review date. Rerun the same NuGet audit and keep findings open until remediation is confirmed. Build and run the relevant tests after each approved code change, recording exact commands and counts, and preserve behavior. Review the applicable skill and obtain owner approval before execution.",
+      "skills": [
+        {
+          "name": "validate-cves-and-fix",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "passUnitTests": "true"
+      },
+      "dependencies": [
+        "001-upgrade-dotnet"
+      ]
+    }
+  ],
+  "metadata": {
+    "planName": "modernization-plan-live",
+    "projectName": "PhotoAlbum",
+    "language": "dotnet",
+    "createdAt": "2026-12-15T16:54:08Z",
+    "version": "1.0"
+  }
+}
