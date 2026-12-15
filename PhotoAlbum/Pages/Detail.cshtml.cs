@@ -91,11 +91,18 @@ public class DetailModel : PageModel
     /// <returns>Redirect to index page</returns>
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        // Deleting a photo is a destructive operation and requires authentication
-        // (CWE-306). Anonymous callers are redirected to the login page.
+        // Deleting a photo is a destructive operation and requires an
+        // authenticated Microsoft Entra ID admin (CWE-306). Anonymous
+        // callers are challenged to sign in via Entra ID; authenticated
+        // users without the "Admin" app role are forbidden.
         if (User.Identity is null || !User.Identity.IsAuthenticated)
         {
             return Challenge();
+        }
+
+        if (!User.IsInRole("Admin"))
+        {
+            return Forbid();
         }
 
         try

@@ -1,8 +1,9 @@
 using Azure.Identity;
 using Azure.Storage.Blobs;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration.AzureAppConfiguration;
+using Microsoft.Identity.Web;
 using PhotoAlbum.Data;
 using PhotoAlbum.Services;
 
@@ -30,13 +31,33 @@ builder.Services.AddRazorPages();
 
 // Authentication/authorization: the gallery is public, but state-changing
 // operations (photo delete) require an authenticated admin (CWE-306).
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.LoginPath = "/Login";
-        options.AccessDeniedPath = "/Login";
-    });
-builder.Services.AddAuthorization();
+// Admin sign-in is delegated to Microsoft Entra ID (OpenID Connect). The
+// tenant/application registration is supplied via the AzureAd:TenantId /
+// AzureAd:ClientId configuration (AzureAd__TenantId / AzureAd__ClientId
+// environment variables) and is never hardcoded. Admin membership is
+// determined by the Entra ID "Admin" app role, exposed as a "roles" claim.
+var azureAdTenantId = builder.Configuration["AzureAd:TenantId"];
+var azureAdClientId = builder.Configuration["AzureAd:ClientId"];
+if (string.IsNullOrWhiteSpace(azureAdTenantId) || string.IsNullOrWhiteSpace(azureAdClientId))
+{
+    throw new InvalidOperationException(
+        "Configuration values 'AzureAd:TenantId' (AzureAd__TenantId) and 'AzureAd:ClientId' (AzureAd__ClientId) are required for Microsoft Entra ID authentication.");
+}
+
+builder.Services.AddMicrosoftIdentityWebAppAuthentication(builder.Configuration, "AzureAd");
+
+builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+{
+    // Azure AD App Role assignments ("Admin" role) are emitted as a "roles"
+    // claim in the ID token; map it to the standard role claim type so
+    // User.IsInRole("Admin") / RequireRole work as expected.
+    options.TokenValidationParameters.RoleClaimType = "roles";
+});
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+});
 
 // Add DbContext. Connects to Azure SQL Database using Managed Identity
 // (Authentication=Active Directory Default in the connection string, backed
