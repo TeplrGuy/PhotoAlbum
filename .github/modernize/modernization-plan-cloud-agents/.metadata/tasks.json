@@ -1,0 +1,64 @@
+{
+  "$schema": "./tasks-schema.json",
+  "description": "Proposed PhotoAlbum cloud-readiness and mandatory security modernization; execution requires separate owner approval.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-dotnet",
+      "description": "Evaluate and upgrade the solution from out-of-support .NET 9 to .NET 10 LTS.",
+      "reason": "The current runtime is out of support; the candidate upgrade is separate from hosting and refactoring.",
+      "requirements": "NET-01/02/04/05: Before execution obtain approval, enumerate both solution projects and document current and proposed TFM, selected SDK, API/package findings and evidence status for each. Verify SDK, OS/CPU, workloads, API, NuGet, runtime, configuration, database and hosting compatibility; identify scanners and supported languages and report findings by domain and severity, distinguishing clean, findings, failed, unavailable and unsupported checks. Preserve external contracts and data. Build and run relevant tests before and after with exact commands and counts; retain rollback. Stop for owner approval if the selected strategy changes.",
+      "dependencies": [],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "002-transform-photo-storage",
+      "description": "Make photo storage cloud-ready while preserving the gallery and file lifecycle.",
+      "reason": "Addresses assessment issues: Local or network IO operations detected; Static content detected.",
+      "requirements": "NET-02/04/05: Subject to owner approval, migrate persistent uploads and reads from local disk to Azure Blob Storage with managed identity; preserve file URLs, metadata, access controls, upload validation, deletion and database/file failure behavior. Review static assets separately and preserve serving and cache behavior. Test upload, retrieval, deletion, failure and concurrent operations; document data migration and rollback without provisioning or deploying.",
+      "dependencies": ["001-upgrade-dotnet"],
+      "skills": [{ "name": "migration-azure-storage-blob", "location": "builtin" }],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "003-transform-configuration",
+      "description": "Make application configuration and secrets suitable for cloud environments.",
+      "reason": "Addresses assessment issues: Local application configuration detected; Connection string is detected; Hardcoded sensitive data detected; Connection strings without configuration builders detected.",
+      "requirements": "NET-01/03/04/05: Verify every cited finding, including the configuration-based admin password and legacy Web.config; document false positives rather than assuming secrets are hardcoded. Subject to approval, externalize environment-specific non-secret settings to Azure App Configuration and protect secrets through an approved secret store and identity, retaining configuration shape and behavior. Validate startup and safe error handling; do not log secrets.",
+      "dependencies": ["002-transform-photo-storage"],
+      "skills": [
+        { "name": "migration-local-appsettings-azure-app-configuration", "location": "builtin" },
+        { "name": "migration-azure-keyvault-secret", "location": "builtin" }
+      ],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "004-transform-sql-authentication",
+      "description": "Make SQL connectivity and authentication cloud-ready without changing user-facing access.",
+      "reason": "Addresses assessment issues: Windows authentication detected; SQL database connection detected; Connection string is detected.",
+      "requirements": "NET-01/02/04/05: Verify the Web.config LocalDB trusted connection and actual cookie authentication rather than assuming Windows web authentication. Subject to owner approval, assess Azure SQL Database compatibility and use managed identity for cloud database access; preserve the SQL data platform, database contents, migrations, admin access and public/private authorization. Validate queries, migrations and transactions on an isolated nonproduction SQL Server or report the gap. Verify startup, health, errors and telemetry in a test environment before claiming reliability. Performance claims require an authorized nonproduction target, representative workloads, agreed response-time/error-rate thresholds and cost/resource guardrails. No deployment or resource changes.",
+      "dependencies": ["003-transform-configuration"],
+      "skills": [{ "name": "migration-azure-sql-database", "location": "builtin" }],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "security",
+      "id": "005-security-dependencies",
+      "description": "Remediate mandatory dependency security findings and verify the full NuGet advisory inventory.",
+      "reason": "Addresses assessment issues: CVE-2026-106110, CVE-2026-106113, CVE-2026-106115 and CVE-2026-106118; ImageSharp 3.1.11 also has two moderate advisories.",
+      "requirements": "NET-03/04/05: Use validate-cves-and-fix (builtin) and an independent NuGet direct and transitive advisory audit for both projects; preserve package, advisory and severity evidence. Update vulnerable dependencies to a verified patched version, record major-version breaking risks and rerun the same audit until findings are resolved or owner-approved exceptions specify rationale, scope and review date. Do not suppress advisories. Build and run behavior tests after remediation.",
+      "dependencies": ["004-transform-sql-authentication"],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    }
+  ],
+  "metadata": {
+    "planName": "modernization-plan-cloud-agents",
+    "projectName": "PhotoAlbum",
+    "language": "dotnet",
+    "createdAt": "2026-12-15T11:10:50Z",
+    "version": "1.0"
+  }
+}
