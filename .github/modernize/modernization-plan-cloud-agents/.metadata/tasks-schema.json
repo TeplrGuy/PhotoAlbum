@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Modernization tasks",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "description", "tasks", "metadata"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "tasks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/task" }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planName", "projectName", "language", "createdAt", "version"],
+      "properties": {
+        "planName": { "type": "string" },
+        "projectName": { "type": "string" },
+        "language": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "version": { "const": "1.0" }
+      }
+    }
+  },
+  "$defs": {
+    "successCriteria": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passBuild", "passUnitTests"],
+      "properties": {
+        "passBuild": { "type": "string" },
+        "passUnitTests": { "type": "string" }
+      }
+    },
+    "successCriteriaStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "passBuild": { "type": "string" },
+        "passUnitTests": { "type": "string" }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "location"],
+        "properties": {
+          "name": { "type": "string" },
+          "location": { "enum": ["project", "remote", "builtin"] }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": ["type", "id", "description", "requirements"],
+      "properties": {
+        "type": { "type": "string" },
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "reason": { "type": "string" },
+        "requirements": { "type": "string" },
+        "environmentConfiguration": { "type": "string" },
+        "status": { "enum": ["pending", "started", "success", "failed", "skipped"] },
+        "taskSummary": { "type": "string" },
+        "dependencies": { "type": "array", "items": { "type": "string" } }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": { "const": "transform" },
+            "skills": { "$ref": "#/$defs/skills" },
+            "successCriteria": { "$ref": "#/$defs/successCriteria" },
+            "successCriteriaStatus": { "$ref": "#/$defs/successCriteriaStatus" }
+          },
+          "required": ["successCriteria"]
+        },
+        {
+          "properties": {
+            "type": { "const": "upgrade" },
+            "successCriteria": { "$ref": "#/$defs/successCriteria" },
+            "successCriteriaStatus": { "$ref": "#/$defs/successCriteriaStatus" }
+          },
+          "required": ["successCriteria"]
+        },
+        { "properties": { "type": { "const": "integrationTest" } } },
+        {
+          "properties": {
+            "type": { "const": "containerization" },
+            "dockerfilePath": { "type": "string" }
+          },
+          "required": ["dockerfilePath"]
+        },
+        {
+          "properties": {
+            "type": { "const": "deployment" },
+            "skills": { "$ref": "#/$defs/skills" },
+            "targetAzureService": { "enum": ["azurecontainerapp", "aks", "appservice", "functionapp", "appservicemi", "staticwebapp"] },
+            "resourceStatus": { "type": "string" },
+            "deploymentTool": { "enum": ["bicep", "terraform"] }
+          },
+          "required": ["skills", "targetAzureService", "resourceStatus", "deploymentTool"]
+        },
+        {
+          "properties": {
+            "type": { "const": "security" },
+            "cveReport": { "type": "string" },
+            "successCriteria": { "$ref": "#/$defs/successCriteria" },
+            "successCriteriaStatus": { "$ref": "#/$defs/successCriteriaStatus" }
+          },
+          "required": ["successCriteria"]
+        },
+        {
+          "properties": {
+            "type": { "const": "infrastructure" },
+            "skills": { "$ref": "#/$defs/skills" },
+            "iacType": { "enum": ["bicep", "terraform"] },
+            "provision": { "type": "boolean" }
+          },
+          "required": ["skills", "iacType", "provision"]
+        },
+        {
+          "properties": {
+            "type": { "const": "setupBaseline" },
+            "successCriteria": { "$ref": "#/$defs/successCriteria" },
+            "successCriteriaStatus": { "$ref": "#/$defs/successCriteriaStatus" }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
