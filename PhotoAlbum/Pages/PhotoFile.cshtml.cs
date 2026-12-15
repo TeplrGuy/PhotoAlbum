@@ -1,3 +1,5 @@
+using Azure;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using PhotoAlbum.Services;
@@ -5,28 +7,26 @@ using PhotoAlbum.Services;
 namespace PhotoAlbum.Pages;
 
 /// <summary>
-/// Page model for serving photo files with indirect access
+/// Page model for serving photo files with indirect access.
+/// Photo content is read from Azure Blob Storage (the 'photos' container).
 /// </summary>
 public class PhotoFileModel : PageModel
 {
     private readonly IPhotoService _photoService;
+    private readonly BlobContainerClient _containerClient;
     private readonly ILogger<PhotoFileModel> _logger;
-    private readonly IConfiguration _configuration;
-    private readonly string _uploadPath;
 
     /// <summary>
     /// Initializes a new instance of the PhotoFileModel class
     /// </summary>
     /// <param name="photoService">Service for photo operations</param>
-    /// <param name="configuration">Configuration instance</param>
+    /// <param name="containerClient">Azure Blob Storage container client for the 'photos' container</param>
     /// <param name="logger">Logger instance</param>
-    public PhotoFileModel(IPhotoService photoService, IConfiguration configuration, ILogger<PhotoFileModel> logger)
+    public PhotoFileModel(IPhotoService photoService, BlobContainerClient containerClient, ILogger<PhotoFileModel> logger)
     {
         _photoService = photoService;
-        _configuration = configuration;
+        _containerClient = containerClient;
         _logger = logger;
-
-        _uploadPath = _configuration["FileUpload:UploadPath"] ?? "wwwroot/uploads";
     }
 
     /// <summary>
@@ -52,19 +52,23 @@ public class PhotoFileModel : PageModel
                 return NotFound();
             }
 
-            // Construct the physical file path
-            // photo.FilePath is stored as "/uploads/filename.jpg"
-            // We need to read from "wwwroot/uploads/filename.jpg"
-            var fileName = Path.GetFileName(photo.FilePath);
-            var filePath = Path.Combine(Directory.GetCurrentDirectory(), _uploadPath, fileName);
+            // The photo content is stored as a blob named photo.StoredFileName
+            // in the Azure Blob Storage 'photos' container.
+            var blobClient = _containerClient.GetBlobClient(photo.StoredFileName);
 
-            if (!System.IO.File.Exists(filePath))
+            byte[] fileBytes;
+            try
             {
-                _logger.LogError("Physical file not found for photo ID {PhotoId} at path {FilePath}", id, filePath);
+                // DownloadContentAsync buffers the full blob into memory as BinaryData
+                // (unlike DownloadStreamingAsync, there is no open network stream to dispose).
+                var download = await blobClient.DownloadContentAsync();
+                fileBytes = download.Value.Content.ToArray();
+            }
+            catch (RequestFailedException ex) when (ex.Status == 404)
+            {
+                _logger.LogError(ex, "Blob not found for photo ID {PhotoId} ({BlobName})", id, photo.StoredFileName);
                 return NotFound();
             }
-
-            var fileBytes = await System.IO.File.ReadAllBytesAsync(filePath);
 
             _logger.LogDebug("Serving photo ID {PhotoId} ({FileName}, {FileSize} bytes)",
                 id, photo.OriginalFileName, fileBytes.Length);

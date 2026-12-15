@@ -1,3 +1,5 @@
+using Azure.Identity;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using PhotoAlbum.Data;
@@ -22,6 +24,24 @@ builder.Services.AddAuthorization();
 builder.Services.AddDbContext<PhotoAlbumContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Register Azure Blob Storage clients. Photo content is stored in the 'photos'
+// container (provisioned by infra/main.bicep). Authentication uses Managed
+// Identity via DefaultAzureCredential; the endpoint/container name are
+// supplied via AzureStorageBlob__Endpoint / AzureStorageBlob__ContainerName
+// (container app environment variables) or appsettings for local development.
+var blobEndpoint = builder.Configuration["AzureStorageBlob:Endpoint"];
+if (string.IsNullOrWhiteSpace(blobEndpoint))
+{
+    throw new InvalidOperationException(
+        "Configuration value 'AzureStorageBlob:Endpoint' (AzureStorageBlob__Endpoint) is required.");
+}
+var blobContainerName = builder.Configuration["AzureStorageBlob:ContainerName"] ?? "photos";
+
+// Azure SDK clients are thread-safe and designed to be reused: register as singletons.
+builder.Services.AddSingleton(new BlobServiceClient(new Uri(blobEndpoint), new DefaultAzureCredential()));
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(blobContainerName));
+
 // Register PhotoService
 builder.Services.AddScoped<IPhotoService, PhotoService>();
 
@@ -34,13 +54,6 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 });
 
 var app = builder.Build();
-
-// Ensure uploads directory exists
-var uploadsPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads");
-if (!Directory.Exists(uploadsPath))
-{
-    Directory.CreateDirectory(uploadsPath);
-}
 
 // Run database migrations on startup in all environments (skip only when flagged as test)
 var isTestEnvironment = app.Configuration.GetValue<bool>("IsTestEnvironment");

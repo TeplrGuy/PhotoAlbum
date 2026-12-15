@@ -237,10 +237,6 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
-# Uploaded photos - exclude from git but keep directory
-PhotoAlbum/wwwroot/uploads/*
-!PhotoAlbum/wwwroot/uploads/.gitkeep
-
 /.appmod/
 
 # Environment variables

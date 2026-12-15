@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 using PhotoAlbum.Data;
 using PhotoAlbum.Models;
 using PhotoAlbum.Services;
+using PhotoAlbum.Tests.Testing;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using System.Text;
 
 namespace PhotoAlbum.Tests.Unit.Services;
 
@@ -15,7 +15,7 @@ public class PhotoServiceTests : IDisposable
 {
     private readonly PhotoAlbumContext _context;
     private readonly IPhotoService _photoService;
-    private readonly string _tempUploadPath;
+    private readonly FakeBlobContainerClient _containerClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<PhotoService> _logger;
 
@@ -27,9 +27,9 @@ public class PhotoServiceTests : IDisposable
             .Options;
         _context = new PhotoAlbumContext(options);
 
-        // Setup temp upload directory
-        _tempUploadPath = Path.Combine(Path.GetTempPath(), "PhotoAlbumTests", Guid.NewGuid().ToString());
-        Directory.CreateDirectory(_tempUploadPath);
+        // Fake Azure Blob Storage container client (in-memory) standing in for the
+        // real 'photos' container so tests don't require a live storage account.
+        _containerClient = new FakeBlobContainerClient();
 
         // Setup configuration
         var inMemorySettings = new Dictionary<string, string>
@@ -38,8 +38,7 @@ public class PhotoServiceTests : IDisposable
             {"FileUpload:AllowedMimeTypes:0", "image/jpeg"},
             {"FileUpload:AllowedMimeTypes:1", "image/png"},
             {"FileUpload:AllowedMimeTypes:2", "image/gif"},
-            {"FileUpload:AllowedMimeTypes:3", "image/webp"},
-            {"FileUpload:UploadPath", _tempUploadPath}
+            {"FileUpload:AllowedMimeTypes:3", "image/webp"}
         };
         _configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(inMemorySettings!)
@@ -49,7 +48,7 @@ public class PhotoServiceTests : IDisposable
         _logger = new LoggerFactory().CreateLogger<PhotoService>();
 
         // Create PhotoService instance
-        _photoService = new PhotoService(_context, _configuration, _logger);
+        _photoService = new PhotoService(_context, _containerClient, _configuration, _logger);
     }
 
     [Fact]
@@ -106,7 +105,7 @@ public class PhotoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UploadPhotoAsync_CreatesFileInUploadsDirectory()
+    public async Task UploadPhotoAsync_StoresBlobInContainer()
     {
         // Arrange
         var file = CreateImageFormFile("test.png", "image/png");
@@ -117,11 +116,11 @@ public class PhotoServiceTests : IDisposable
         // Assert
         Assert.True(result.Success);
 
-        // Verify file exists
+        // Verify blob content was written to the (fake) Azure Blob Storage container
         var photo = await _context.Photos.FindAsync(result.PhotoId);
         Assert.NotNull(photo);
-        var fullPath = Path.Combine(_tempUploadPath, photo.StoredFileName);
-        Assert.True(File.Exists(fullPath));
+        Assert.True(_containerClient.BlobExists(photo.StoredFileName));
+        Assert.True(_containerClient.Store[photo.StoredFileName].Content.Length > 0);
     }
 
     [Fact]
@@ -191,7 +190,7 @@ public class PhotoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeletePhotoAsync_RemovesFileAndDatabaseRecord()
+    public async Task DeletePhotoAsync_RemovesBlobAndDatabaseRecord()
     {
         // Arrange
         var file = CreateImageFormFile("todelete.jpg", "image/jpeg");
@@ -199,7 +198,7 @@ public class PhotoServiceTests : IDisposable
         var photoId = uploadResult.PhotoId!.Value;
 
         var photo = await _context.Photos.FindAsync(photoId);
-        var fullPath = Path.Combine(_tempUploadPath, photo!.StoredFileName);
+        Assert.True(_containerClient.BlobExists(photo!.StoredFileName));
 
         // Act
         var result = await _photoService.DeletePhotoAsync(photoId);
@@ -207,7 +206,7 @@ public class PhotoServiceTests : IDisposable
         // Assert
         Assert.True(result);
         Assert.Null(await _context.Photos.FindAsync(photoId));
-        Assert.False(File.Exists(fullPath));
+        Assert.False(_containerClient.BlobExists(photo.StoredFileName));
     }
 
     private IFormFile CreateMockFormFile(string fileName, string contentType, long size)
@@ -244,9 +243,5 @@ public class PhotoServiceTests : IDisposable
     public void Dispose()
     {
         _context.Dispose();
-        if (Directory.Exists(_tempUploadPath))
-        {
-            Directory.Delete(_tempUploadPath, true);
-        }
     }
 }
