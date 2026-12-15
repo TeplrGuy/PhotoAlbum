@@ -2,10 +2,28 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.AzureAppConfiguration;
 using PhotoAlbum.Data;
 using PhotoAlbum.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Load non-secret application settings from Azure App Configuration (when
+// configured) using Managed Identity. The endpoint is supplied via the
+// AZURE_APP_CONFIGURATION_ENDPOINT environment variable injected by the
+// deployment agent; it is intentionally never stored in appsettings.json.
+// Registered after the default file-based providers so App Configuration
+// values override local defaults during cutover, and skipped entirely for
+// local development when the variable is not set.
+var appConfigEndpoint = Environment.GetEnvironmentVariable("AZURE_APP_CONFIGURATION_ENDPOINT");
+if (!string.IsNullOrWhiteSpace(appConfigEndpoint))
+{
+    builder.Configuration.AddAzureAppConfiguration(options =>
+    {
+        options.Connect(new Uri(appConfigEndpoint), new DefaultAzureCredential());
+    });
+    builder.Services.AddAzureAppConfiguration();
+}
 
 // Add services to the container.
 builder.Services.AddRazorPages();
@@ -54,6 +72,11 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 });
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(appConfigEndpoint))
+{
+    app.UseAzureAppConfiguration();
+}
 
 // Run database migrations on startup in all environments (skip only when flagged as test)
 var isTestEnvironment = app.Configuration.GetValue<bool>("IsTestEnvironment");
