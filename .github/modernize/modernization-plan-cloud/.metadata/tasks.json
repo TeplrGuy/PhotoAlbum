@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../skills/create-modernization-plan/tasks-schema.json",
+  "description": "Ordered proposed PhotoAlbum modernization work; execution requires separate owner approval.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-dotnet",
+      "description": "Upgrade .NET to latest LTS (net10.0).",
+      "reason": "The user requested an upgrade; both solution projects target net9.0.",
+      "requirements": "NET-01, NET-02, NET-04, NET-05: Before editing, review applicable skill references, enumerate the solution and assess both projects. Maintain a .NET compatibility evidence table with project, current/proposed TFM, selected SDK, API/package findings and evidence status for each. Record runtime, SDK, OS/CPU, workloads, API, NuGet, configuration, database and Container Apps compatibility for net10.0 and SDK 10.0.404, scanner language coverage and findings by domain and severity; distinguish completed with or without findings, unsupported, unavailable and failed checks. After separate owner approval, upgrade both projects together while preserving behavior. Run and record baseline and post-change build and impacted test commands and counts, and document risk and rollback. Do not deploy.",
+      "skills": [],
+      "dependencies": [],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "002-transform-blob",
+      "description": "Migrate photo storage from local files to Azure Blob Storage.",
+      "reason": "Addresses assessment issue: Local or network IO operations detected.",
+      "requirements": "NET-02, NET-04, NET-05: Preserve upload validation, image metadata, retrieval, deletion, existing photo references and failure consistency. Plan inventory, secure migration and rollback of existing files; use managed identity and least privilege. Test impacted behavior before and after the change, including end-to-end Blob operations in isolated nonproduction; record commands and counts, or report unavailable verification. Build and run relevant tests after changes; require owner approval before execution.",
+      "skills": [{ "name": "migration-azure-storage-blob", "location": "builtin" }],
+      "dependencies": ["001-upgrade-dotnet"],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "003-transform-sql",
+      "description": "Prepare the SQL Server data path for Azure SQL Database.",
+      "reason": "Addresses assessment issues: SQL database connection detected and Connection string is detected.",
+      "requirements": "NET-01, NET-02, NET-04, NET-05: Verify provider and hosting compatibility, managed identity access, migration ownership and configuration. Preserve schema and data; plan backups, restore testing and rollback before cutover. Validate queries, migrations and transactions with an isolated nonproduction SQL Server-compatible provider, not EF InMemory; record commands and test counts and explicitly report unavailable checks. Build and run relevant tests after changes; require owner approval before execution. No provisioning or deployment.",
+      "skills": [{ "name": "migration-azure-sql-database", "location": "builtin" }],
+      "dependencies": ["002-transform-blob"],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "transform",
+      "id": "004-transform-configuration",
+      "description": "Prepare configuration and secrets for Azure without changing login behavior.",
+      "reason": "Addresses assessment issues: Local application configuration detected, Connection strings without configuration builders detected, Hardcoded sensitive data detected and Windows authentication detected.",
+      "requirements": "NET-01, NET-02, NET-04, NET-05: Verify which Web.config and credential findings apply to the active host; do not assume Windows authentication or hardcoded passwords. Preserve login and configuration contracts, use environment-appropriate settings and evaluate Key Vault for actual secrets with managed identity. Test configuration, access, failure handling and login before and after changes; verify health, startup, error handling and telemetry in a test environment without logging credentials, connection strings or personal data. Performance testing requires an explicitly authorized nonproduction target, representative workloads, agreed response-time/error-rate thresholds and resource/cost guardrails. Record commands and counts, build and run relevant tests after changes, and document rollback. Require owner approval before execution.",
+      "skills": [{ "name": "migration-azure-keyvault-secret", "location": "builtin" }],
+      "dependencies": ["003-transform-sql"],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    },
+    {
+      "type": "security",
+      "id": "005-security-dependencies",
+      "description": "Audit and remediate vulnerable dependencies and verify assessed security findings.",
+      "reason": "Addresses assessment ImageSharp CVEs and CWE-778 Insufficient Logging; the independent NuGet audit found six open ImageSharp advisories.",
+      "requirements": "NET-03, NET-04, NET-05: Run an ecosystem-appropriate direct and transitive NuGet advisory audit for both projects, preserving package, advisory and severity evidence. Verify reported CVEs and logging risk; upgrade vulnerable dependencies to minimum compatible patched versions, document major-version breaking risks and rerun the same audit. Findings remain open until resolved; never suppress them, and obtain owner-approved rationale, scope and review date for any exception. Before and after approved changes test impacted behavior; record exact commands and counts, build and run relevant tests after each change. Protect sensitive data in logs and document rollback.",
+      "skills": [{ "name": "validate-cves-and-fix", "location": "builtin" }],
+      "dependencies": ["004-transform-configuration"],
+      "successCriteria": { "passBuild": "true", "passUnitTests": "true" }
+    }
+  ],
+  "metadata": {
+    "planName": "modernization-plan-cloud",
+    "projectName": "PhotoAlbum",
+    "language": "dotnet",
+    "createdAt": "2026-12-15T10:46:16Z",
+    "version": "1.0"
+  }
+}
