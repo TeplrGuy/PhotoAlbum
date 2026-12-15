@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Proposed PhotoAlbum modernization tasks; execution requires separate owner approval.",
+  "tasks": [
+    {
+      "type": "upgrade",
+      "id": "001-upgrade-dotnet",
+      "description": "Evaluate and upgrade PhotoAlbum and its tests from out-of-support .NET 9 to .NET 10 LTS. Addresses assessment issues: Local application configuration detected, SQL database connection detected, and incomplete build-dependent coverage; these do not establish .NET API compatibility.",
+      "reason": "NET-01, NET-02, NET-04 and NET-05: restore a supported runtime without assuming compatibility or changing the approved architecture.",
+      "requirements": "Before execution obtain owner approval and independently assess both solution projects: SDK 10.0.404 availability and selection, OS/CPU, workloads, APIs, direct and transitive packages, configuration, SQL provider, Docker images and intended hosting support. Record each tool, supported languages, target and project scope; report domain and severity and distinguish findings, clean completed checks, failed or incomplete checks, and unsupported or unrequested checks. Stop for owner direction on incompatible targets or scope expansion. Preserve application contracts, data and architecture. Capture before/after behavior tests, exact build and test commands and counts. Use isolated nonproduction SQL Server for provider-specific claims or report the gap; verify startup, health, errors and telemetry before reliability claims. Performance testing requires an explicitly authorized nonproduction target, representative load, response-time and error-rate thresholds, and resource/cost guardrails. Update the Docker runtime only if required for the approved runtime target, not as a deployment. Record risks, known-good rollback and validation results.",
+      "dependencies": [],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "002-security-dependencies",
+      "description": "Independently audit and remediate verified dependency vulnerabilities. Addresses assessment issues: the six reported ImageSharp CVEs, pending advisory and version verification.",
+      "reason": "NET-03 requires direct and transitive NuGet advisory evidence and a repeat audit, not reliance on AI-generated security findings.",
+      "requirements": "Use the validate-cves-and-fix builtin skill after separate owner approval. Audit all direct and transitive packages with an ecosystem-appropriate NuGet advisory tool; record exact commands, affected package versions, advisory IDs and severity. Confirm applicability of the assessment's ImageSharp claims. Patch verified vulnerabilities to at least the minimum fixed version; record major-version breaking risks. Rerun the same audit and keep remaining findings open; do not suppress advisories. Any exception requires owner-approved rationale, scope and review date. Build and run relevant behavior tests before and after each change, recording exact commands and counts; do not log secrets or personal data. Keep SQL-provider behavior unverified unless tested against isolated nonproduction SQL Server.",
+      "dependencies": [
+        "001-upgrade-dotnet"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "modernization-plan-cloud-2",
+    "projectName": "PhotoAlbum",
+    "language": "dotnet",
+    "createdAt": "2026-12-15T11:05:20Z",
+    "version": "1.0"
+  }
+}
