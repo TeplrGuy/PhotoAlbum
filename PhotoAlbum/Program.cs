@@ -38,9 +38,21 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
-// Add DbContext
+// Add DbContext. Connects to Azure SQL Database using Managed Identity
+// (Authentication=Active Directory Default in the connection string, backed
+// by Microsoft.Data.SqlClient's DefaultAzureCredential-based token
+// acquisition). No username/password/local connection strings are used; the
+// full connection string is supplied via the ConnectionStrings__DefaultConnection
+// environment variable (provisioned by infra/main.bicep) and is never
+// hardcoded in appsettings.json.
+var sqlConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(sqlConnectionString))
+{
+    throw new InvalidOperationException(
+        "Configuration value 'ConnectionStrings:DefaultConnection' (ConnectionStrings__DefaultConnection) is required.");
+}
 builder.Services.AddDbContext<PhotoAlbumContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(sqlConnectionString));
 
 // Register Azure Blob Storage clients. Photo content is stored in the 'photos'
 // container (provisioned by infra/main.bicep). Authentication uses Managed
